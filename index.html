@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Book Finder with Suggestions</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap');
+
+  body {
+    margin: 0; font-family: 'Montserrat', sans-serif;
+    background: url('https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=1500&q=80') no-repeat center center fixed;
+    background-size: cover;
+    color: #eee;
+    overflow-x: hidden;
+    min-height: 100vh;
+    position: relative;
+  }
+
+  body::before {
+    content: "";
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: -1;
+  }
+
+  /* Glowing side lights */
+  body::after {
+    content: "";
+    position: fixed;
+    top: 0; bottom: 0;
+    left: 0; right: 0;
+    pointer-events: none;
+    z-index: -1;
+    background:
+      radial-gradient(circle at left center, #ff9a9e 200px, transparent 400px),
+      radial-gradient(circle at right center, #fad0c4 200px, transparent 400px);
+    filter: blur(100px);
+    opacity: 0.3;
+    animation: pulseGlow 6s ease-in-out infinite alternate;
+  }
+  @keyframes pulseGlow {
+    0%, 100% {opacity: 0.3;}
+    50% {opacity: 0.5;}
+  }
+
+  header {
+    padding: 30px 20px 10px;
+    text-align: center;
+    position: relative;
+    z-index: 10;
+  }
+  input[type="search"] {
+    width: 320px;
+    padding: 12px 16px;
+    font-size: 18px;
+    border-radius: 30px;
+    border: none;
+    outline: none;
+    transition: box-shadow 0.3s ease;
+  }
+  input[type="search"]:focus {
+    box-shadow: 0 0 12px #ffb347;
+  }
+  button {
+    padding: 12px 25px;
+    margin-left: 12px;
+    font-size: 18px;
+    font-weight: 700;
+    color: #222;
+    background: #ffb347;
+    border: none;
+    border-radius: 30px;
+    cursor: pointer;
+    transition: background 0.3s ease;
+    box-shadow: 0 4px 10px #ffb347aa;
+  }
+  button:hover {
+    background: #ffa500;
+    box-shadow: 0 6px 14px #ffa500cc;
+  }
+
+  h2 {
+    text-align: center;
+    margin: 25px 0 15px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    color: #fff3e0;
+    text-shadow: 0 0 6px #ffb347aa;
+    position: relative;
+    z-index: 10;
+  }
+
+  #suggestions, #results {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 0 20px 40px;
+    gap: 24px;
+    max-width: 1200px;
+    margin: auto;
+    position: relative;
+    z-index: 10;
+  }
+
+  #results {
+    opacity: 0;
+    transform: translateY(30px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+  #results.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .book {
+    background: rgba(255 255 255 / 0.08);
+    border-radius: 12px;
+    width: 180px;
+    padding: 14px;
+    box-shadow: 0 0 12px #ffb347aa;
+    cursor: pointer;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: #fff;
+  }
+  .book:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 0 25px #ffb347cc;
+  }
+  .book img {
+    width: 130px;
+    height: 195px;
+    border-radius: 8px;
+    object-fit: contain;
+    margin-bottom: 12px;
+    background: #222;
+  }
+  .book .title {
+    font-weight: 700;
+    font-size: 16px;
+    text-align: center;
+    margin-bottom: 6px;
+    min-height: 42px;
+  }
+  .book .price {
+    font-weight: 600;
+    font-size: 14px;
+    color: #ffb347;
+    margin-bottom: 8px;
+    min-height: 20px;
+  }
+
+  /* Modal overlay */
+  #modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    backdrop-filter: blur(5px);
+    z-index: 10000;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+  #modal.show {
+    display: flex;
+  }
+
+  /* Modal content */
+  #modalContent {
+    background: #222;
+    border-radius: 16px;
+    max-width: 480px;
+    width: 100%;
+    padding: 25px 30px;
+    color: #fff;
+    text-align: center;
+    box-shadow: 0 0 18px #ffb347cc;
+    position: relative;
+  }
+
+  #modalContent img {
+    max-width: 140px;
+    border-radius: 10px;
+    margin-bottom: 18px;
+    background: #111;
+  }
+  #modalContent h3 {
+    margin: 0 0 10px;
+    font-size: 22px;
+  }
+  #modalContent p.author {
+    font-weight: 600;
+    color: #f4c95d;
+    margin: 0 0 15px;
+    font-size: 16px;
+  }
+  #modalContent p.price {
+    font-weight: 700;
+    font-size: 18px;
+    color: #ffb347;
+    margin: 0 0 20px;
+  }
+  #modalContent p.description {
+    font-size: 15px;
+    max-height: 140px;
+    overflow-y: auto;
+    margin-bottom: 25px;
+    line-height: 1.4;
+  }
+
+  #modalContent a.buy-btn {
+    background: #ffb347;
+    padding: 14px 36px;
+    font-weight: 700;
+    font-size: 18px;
+    border-radius: 30px;
+    color: #222;
+    text-decoration: none;
+    box-shadow: 0 4px 15px #ffb347cc;
+    display: inline-block;
+    transition: background 0.3s ease;
+  }
+  #modalContent a.buy-btn:hover {
+    background: #ffa500;
+    box-shadow: 0 6px 20px #ffa500cc;
+  }
+
+  /* Close button */
+  #closeModal {
+    position: absolute;
+    top: 15px;
+    right: 22px;
+    font-size: 28px;
+    font-weight: 700;
+    color: #fff;
+    cursor: pointer;
+    user-select: none;
+  }
+  #closeModal:hover {
+    color: #ffb347;
+  }
+
+  /* Scrollbar for description */
+  #modalContent p.description::-webkit-scrollbar {
+    width: 6px;
+  }
+  #modalContent p.description::-webkit-scrollbar-thumb {
+    background-color: #ffb347aa;
+    border-radius: 3px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <input type="search" id="searchInput" placeholder="Search for books..." aria-label="Search books" />
+  <button id="searchBtn" aria-label="Search button">Search</button>
+</header>
+
+<h2>🔥 Suggested Books (5)</h2>
+<div id="suggestions" aria-live="polite"></div>
+
+<h2>🔍 Search Results (7-10 books)</h2>
+<div id="results" aria-live="polite"></div>
+
+<!-- Modal -->
+<div id="modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div id="modalContent">
+    <div id="closeModal" role="button" aria-label="Close modal">&times;</div>
+    <img id="modalImg" src="" alt="Book cover" />
+    <h3 id="modalTitle"></h3>
+    <p class="author" id="modalAuthor"></p>
+    <p class="price" id="modalPrice"></p>
+    <p class="description" id="modalDesc"></p>
+    <a href="#" target="_blank" rel="noopener" class="buy-btn" id="modalBuyBtn">BUY</a>
+  </div>
+</div>
+
+<script>
+  const suggestionsContainer = document.getElementById('suggestions');
+  const resultsContainer = document.getElementById('results');
+  const modal = document.getElementById('modal');
+  const modalImg = document.getElementById('modalImg');
+  const modalTitle = document.getElementById('modalTitle');
+  const modalAuthor = document.getElementById('modalAuthor');
+  const modalPrice = document.getElementById('modalPrice');
+  const modalDesc = document.getElementById('modalDesc');
+  const modalBuyBtn = document.getElementById('modalBuyBtn');
+  const closeModalBtn = document.getElementById('closeModal');
+  const searchBtn = document.getElementById('searchBtn');
+  const searchInput = document.getElementById('searchInput');
+
+  // Load 5 suggested books on page load
+  window.onload = function() {
+    fetch(`https://www.googleapis.com/books/v1/volumes?q=best+seller&maxResults=5`)
+      .then(res => res.json())
+      .then(data => {
+        displayBooks(suggestionsContainer, data.items);
+      })
+      .catch(() => {
+        suggestionsContainer.innerHTML = '<p style="text-align:center;">Failed to load suggestions.</p>';
+      });
+  };
+
+  function createBookCard(book) {
+    const div = document.createElement('div');
+    div.className = 'book';
+
+    const imgSrc = book.volumeInfo.imageLinks?.thumbnail || 'https://via.placeholder.com/130x195?text=No+Image';
+    const title = book.volumeInfo.title || "No Title";
+
+    const price = book.saleInfo?.listPrice ? 
+      `${book.saleInfo.listPrice.amount} ${book.saleInfo.listPrice.currencyCode}` : 
+      'Price not available';
+
+    div.innerHTML = `
+      <img src="${imgSrc}" alt="${title}">
+      <div class="title">${title}</div>
+      <div class="price">${price}</div>
+    `;
+
+    div.addEventListener('click', () => openModal(book));
+    return div;
+  }
+
+  function displayBooks(container, books) {
+    container.innerHTML = '';
+    if (!books || books.length === 0) {
+      container.innerHTML = '<p style="text-align:center;">No books found.</p>';
+      return;
+    }
+    books.forEach(book => {
+      const card = createBookCard(book);
+      container.appendChild(card);
+    });
+  }
+
+  function openModal(book) {
+    modalImg.src = book.volumeInfo.imageLinks?.thumbnail || 'https://via.placeholder.com/130x195?text=No+Image';
+    modalTitle.textContent = book.volumeInfo.title || "No Title";
+    modalAuthor.textContent = 'Author: ' + (book.volumeInfo.authors ? book.volumeInfo.authors.join(', ') : 'Unknown');
+    modalPrice.textContent = book.saleInfo?.listPrice ? 
+      `Price: ${book.saleInfo.listPrice.amount} ${book.saleInfo.listPrice.currencyCode}` : 
+      'Price not available';
+    modalDesc.textContent = book.volumeInfo.description || 'No summary available.';
+
+    let buyLink = book.saleInfo?.buyLink;
+    if (!buyLink) {
+      const title = book.volumeInfo.title || '';
+      buyLink = `https://play.google.com/store/search?q=${encodeURIComponent(title)}&c=books`;
+    }
+    modalBuyBtn.href = buyLink;
+
+    modal.style.display = 'flex';
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  closeModalBtn.addEventListener('click', () => {
+    modal.style.display = 'none';
+    modal.setAttribute('aria-hidden', 'true');
+  });
+
+  modal.addEventListener('click', e => {
+    if (e.target === modal) {
+      modal.style.display = 'none';
+      modal.setAttribute('aria-hidden', 'true');
+    }
+  });
+
+  function showResults(books) {
+    resultsContainer.innerHTML = '';
+    if (!books || books.length === 0) {
+      resultsContainer.innerHTML = '<p style="text-align:center;">No books found.</p>';
+      return;
+    }
+    const count = Math.min(Math.max(books.length, 7), 10);
+    const selectedBooks = books.slice(0, count);
+    selectedBooks.forEach(book => {
+      const card = createBookCard(book);
+      resultsContainer.appendChild(card);
+    });
+    resultsContainer.classList.add('show');
+  }
+
+  function searchBooks() {
+    const query = searchInput.value.trim();
+    if (!query) return;
+    resultsContainer.innerHTML = '<p style="text-align:center;">Loading...</p>';
+    resultsContainer.classList.remove('show');
+
+    fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=15`)
+      .then(res => res.json())
+      .then(data => {
+        showResults(data.items);
+      })
+      .catch(() => {
+        resultsContainer.innerHTML = '<p style="text-align:center;">Error fetching data. Try again.</p>';
+      });
+  }
+
+  searchBtn.addEventListener('click', searchBooks);
+  searchInput.addEventListener('keyup', e => {
+    if (e.key === 'Enter') searchBooks();
+  });
+</script>
+
+</body>
+</html>
